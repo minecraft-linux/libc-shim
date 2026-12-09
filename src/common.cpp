@@ -157,7 +157,7 @@ int bionic::to_host_mmap_flags(bionic::mmap_flags flags) {
     if ((uint32_t) flags & (uint32_t) mmap_flags::PRIVATE)
         ret |= MAP_PRIVATE;
     if ((uint32_t) flags & (uint32_t) mmap_flags::FIXED)
-        ret |= MAP_FILE;
+        ret |= MAP_FIXED;
     if ((uint32_t) flags & (uint32_t) mmap_flags::ANON)
         ret |= MAP_ANONYMOUS;
     if ((uint32_t) flags & (uint32_t) mmap_flags::SHARED)
@@ -779,6 +779,8 @@ void shim::add_unistd_shimmed_symbols(std::vector<shim::shimmed_symbol> &list) {
         {"lseek64", WithErrnoUpdate(::_lseek64)},
         {"close", WithErrnoUpdate(::close)},
         {"read", WithErrnoUpdate(::read)},
+        {"__pread_chk", abort},
+        {"__pread64_chk", abort},
         {"__read_chk", __read_chk},
         {"__write_chk", __write_chk},
         {"__recvfrom_chk", __recvfrom_chk},
@@ -846,9 +848,11 @@ void shim::add_unistd_shimmed_symbols(std::vector<shim::shimmed_symbol> &list) {
         {"__system_property_foreach", (void*)stub},
         {"fputwc", (void*)stub},
         {"__system_property_read", (void*)stub},
-        {"abs", (void*)stub},
+        {"abs", (void*)llabs},
         {"utimes", (void*)stub},
         {"__strrchr_chk", (void*)stub},
+        {"pthread_sigmask", (void*)stub},
+        {"ldiv", (void*)ldiv},
     });
 }
 
@@ -936,7 +940,8 @@ void shim::add_string_shimmed_symbols(std::vector<shim::shimmed_symbol> &list) {
     list.insert(list.end(), {
         /* string.h */
         {"memccpy", ::memccpy},
-        {"environ", environ},
+        // all static variables must be bound by & ref see stdio.cpp __sF
+        {"environ", (void*) &environ},
         {"memchr", (void *(*)(void *, int, size_t)) ::memchr},
         {"__memchr_chk", __memchr_chk},
         {"memcmp", (int (*)(const void *, const void *, size_t)) ::memcmp},
@@ -966,7 +971,8 @@ void shim::add_string_shimmed_symbols(std::vector<shim::shimmed_symbol> &list) {
         {"strtok_r", ::strtok_r},
         {"strerror", strerror},
         {"strerror_r", strerror_r},
-        {"__gnu_strerror_r", strerror_r},
+        // old implementation was invalid
+        {"__gnu_strerror_r", abort},
         {"strnlen", ::strnlen},
         {"strncat", ::strncat},
         {"strndup", ::strndup},
