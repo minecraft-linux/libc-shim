@@ -1,5 +1,8 @@
 #include "no-fortify.h"
 #include <cstdlib>
+#if defined(__linux__) || defined(__ANDROID__)
+#include <sys/auxv.h>
+#endif
 #include "cstdio.h"
 #include "iorewrite.h"
 
@@ -252,8 +255,14 @@ void shim::add_cstdio_shimmed_symbols(std::vector<shim::shimmed_symbol> &list) {
         {"__register_atfork", (void*)+[]() {
 
         }},
-        { "getauxval", (void*)+[](unsigned long) -> unsigned long {
+        { "getauxval", (void*)+[](unsigned long type) -> unsigned long {
+#if defined(__linux__) || defined(__ANDROID__)
+            // Minecraft (and libmaesdk) use AT_RANDOM, AT_HWCAP and friends.
+            // Returning 0 for everything makes them take wrong code paths.
+            return ::getauxval(type);
+#else
             return 0;
+#endif
         }},
         { "tcgetattr", (void*)+[](int, void*) -> int {
             return 0;
